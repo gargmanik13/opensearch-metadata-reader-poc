@@ -22,8 +22,14 @@ repositories {
     mavenLocal() // For locally published OpenSearch libs
 }
 
-// OpenSearch version - update this to match your libs/metadata version
+// Versions aligned with OpenSearch 3.5.0
 def opensearchVersion = '3.5.0-SNAPSHOT'
+def jacksonVersion = '2.20.1'
+def slf4jVersion = '2.0.17'
+def randomizedrunnerVersion = '2.7.1'
+def junitVersion = '4.13.2'
+def hamcrestVersion = '2.1'
+def mockitoVersion = '5.20.0'
 
 dependencies {
     // OpenSearch libs/metadata - the core library we're demonstrating
@@ -36,25 +42,35 @@ dependencies {
     implementation 'software.amazon.awssdk:auth'
     
     // Lightweight HTTP server for REST API
-    implementation 'io.javalin:javalin:5.6.3'
+    implementation 'io.javalin:javalin:6.7.0'
     
-    // JSON processing for output formatting
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.15.3'
+    // JSON processing — aligned with OpenSearch's jackson version
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     
-    // SLF4J for logging (required by Javalin)
-    implementation 'org.slf4j:slf4j-simple:2.0.9'
+    // SLF4J for logging (required by Javalin) — aligned with OpenSearch
+    implementation "org.slf4j:slf4j-simple:${slf4jVersion}"
     
-    // Test dependencies
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // Test dependencies — aligned with OpenSearch's test stack
+    testImplementation "com.carrotsearch.randomizedtesting:randomizedtesting-runner:${randomizedrunnerVersion}"
+    testImplementation "junit:junit:${junitVersion}"
+    testImplementation "org.hamcrest:hamcrest:${hamcrestVersion}"
+    testImplementation "org.mockito:mockito-core:${mockitoVersion}"
 }
 
 application {
     mainClass = 'org.opensearch.metadata.reader.MetadataReaderApp'
 }
 
+// Pass system properties from Gradle to the application JVM
+tasks.named('run') {
+    // Forward all system properties that start with our config prefixes
+    systemProperties System.properties.findAll { k, v ->
+        k.startsWith('server.') || k.startsWith('aws.') || k.startsWith('s3.')
+    }
+}
+
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnit()
 }
 
 // Create a fat JAR for easy distribution

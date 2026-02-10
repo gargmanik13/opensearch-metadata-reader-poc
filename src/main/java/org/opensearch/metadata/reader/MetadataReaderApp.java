@@ -8,7 +8,14 @@
 
 package org.opensearch.metadata.reader;
 
+import org.opensearch.metadata.reader.service.MetadataReaderService;
 import org.opensearch.metadata.reader.rest.MetadataReaderServer;
+import org.opensearch.metadata.reader.rest.format.OutputFormatter;
+import org.opensearch.metadata.reader.rest.handler.HealthHandler;
+import org.opensearch.metadata.reader.rest.handler.IndexMetadataHandler;
+import org.opensearch.metadata.reader.rest.handler.RestHandler;
+
+import java.util.List;
 
 /**
  * Main entry point for the OpenSearch Metadata Reader.
@@ -20,6 +27,7 @@ import org.opensearch.metadata.reader.rest.MetadataReaderServer;
  *   <li>{@code -Dserver.port=8080} or {@code SERVER_PORT=8080}</li>
  *   <li>{@code -Daws.region=us-east-1} or {@code AWS_REGION=us-east-1}</li>
  *   <li>{@code -Ds3.endpoint=http://...} or {@code S3_ENDPOINT=http://...}</li>
+ *   <li>{@code -Ds3.bucket=bucket-name} or {@code S3_BUCKET=bucket-name}</li>
  * </ul>
  */
 public class MetadataReaderApp {
@@ -35,9 +43,23 @@ public class MetadataReaderApp {
         int port = getConfigInt("server.port", "SERVER_PORT", DEFAULT_PORT);
         String region = getConfig("aws.region", "AWS_REGION");
         String endpoint = getConfig("s3.endpoint", "S3_ENDPOINT");
+        String s3Bucket = getConfig("s3.bucket", "S3_BUCKET");
 
-        MetadataReaderServer server = new MetadataReaderServer(port, region, endpoint);
+        // Create shared services
+        MetadataReaderService metadataService = new MetadataReaderService();
+        OutputFormatter formatter = new OutputFormatter();
+
+        // Create handlers
+        List<RestHandler> handlers = List.of(
+            new HealthHandler(s3Bucket),
+            new IndexMetadataHandler(metadataService, region, endpoint)
+        );
+
+        // Create and start server
+        MetadataReaderServer server = new MetadataReaderServer(port, handlers, formatter);
         server.start();
+        
+        System.out.println("Metadata Reader started on port " + server.port());
     }
 
     /**

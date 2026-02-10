@@ -1,0 +1,229 @@
+------------------------------------------------------------
+Root project 'opensearch-metadata-reader'
+------------------------------------------------------------
+
+compileClasspath - Compile classpath for source set 'main'.
++--- org.opensearch:opensearch-metadata:3.5.0-SNAPSHOT
+|    +--- org.opensearch:opensearch-common:3.5.0-SNAPSHOT
+|    +--- org.opensearch:opensearch-core:3.5.0-SNAPSHOT
+|    |    +--- org.opensearch:opensearch-common:3.5.0-SNAPSHOT
+|    |    +--- com.fasterxml.jackson.core:jackson-core:2.20.1
+|    |    |    \--- com.fasterxml.jackson:jackson-bom:2.20.1
+|    |    |         +--- com.fasterxml.jackson.core:jackson-annotations:2.20 (c)
+|    |    |         +--- com.fasterxml.jackson.core:jackson-core:2.20.1 (c)
+|    |    |         +--- com.fasterxml.jackson.core:jackson-databind:2.20.1 (c)
+|    |    |         +--- com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.20.1 (c)
+|    |    |         +--- com.fasterxml.jackson.dataformat:jackson-dataformat-smile:2.20.1 (c)
+|    |    |         \--- com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.20.1 (c)
+|    |    +--- org.apache.lucene:lucene-core:10.3.2
+|    |    \--- org.apache.logging.log4j:log4j-api:2.25.3
+|    \--- org.opensearch:opensearch-x-content:3.5.0-SNAPSHOT
+|         +--- org.opensearch:opensearch-common:3.5.0-SNAPSHOT
+|         +--- org.opensearch:opensearch-core:3.5.0-SNAPSHOT (*)
+|         +--- org.yaml:snakeyaml:2.1
+|         +--- com.fasterxml.jackson.core:jackson-core:2.20.1 (*)
+|         +--- com.fasterxml.jackson.dataformat:jackson-dataformat-smile:2.20.1
+|         +--- com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.20.1
+|         \--- com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.20.1
++--- software.amazon.awssdk:bom:2.21.0
+|    +--- software.amazon.awssdk:auth:2.21.0 (c)
+|    +--- software.amazon.awssdk:s3:2.21.0 (c)
+|    +--- software.amazon.awssdk:annotations:2.21.0 (c)
+|    +--- software.amazon.awssdk:utils:2.21.0 (c)
+|    +--- software.amazon.awssdk:sdk-core:2.21.0 (c)
+|    +--- software.amazon.awssdk:identity-spi:2.21.0 (c)
+|    +--- software.amazon.awssdk:regions:2.21.0 (c)
+|    +--- software.amazon.awssdk:profiles:2.21.0 (c)
+|    +--- software.amazon.awssdk:http-client-spi:2.21.0 (c)
+|    +--- software.amazon.awssdk:json-utils:2.21.0 (c)
+|    +--- software.amazon.awssdk:http-auth-aws:2.21.0 (c)
+|    +--- software.amazon.awssdk:http-auth:2.21.0 (c)
+|    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (c)
+|    +--- software.amazon.awssdk:aws-xml-protocol:2.21.0 (c)
+|    +--- software.amazon.awssdk:protocol-core:2.21.0 (c)
+|    +--- software.amazon.awssdk:arns:2.21.0 (c)
+|    +--- software.amazon.awssdk:aws-core:2.21.0 (c)
+|    +--- software.amazon.awssdk:metrics-spi:2.21.0 (c)
+|    +--- software.amazon.awssdk:checksums-spi:2.21.0 (c)
+|    +--- software.amazon.awssdk:checksums:2.21.0 (c)
+|    +--- software.amazon.awssdk:third-party-jackson-core:2.21.0 (c)
+|    \--- software.amazon.awssdk:aws-query-protocol:2.21.0 (c)
++--- software.amazon.awssdk:s3 -> 2.21.0
+|    +--- software.amazon.awssdk:aws-xml-protocol:2.21.0
+|    |    +--- software.amazon.awssdk:aws-query-protocol:2.21.0
+|    |    |    +--- software.amazon.awssdk:protocol-core:2.21.0
+|    |    |    |    +--- software.amazon.awssdk:sdk-core:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0
+|    |    |    |    |    |    |    +--- org.reactivestreams:reactive-streams:1.0.4
+|    |    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    |    \--- org.slf4j:slf4j-api:1.7.30 -> 2.0.17
+|    |    |    |    |    |    +--- software.amazon.awssdk:metrics-spi:2.21.0
+|    |    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    |    \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    \--- org.reactivestreams:reactive-streams:1.0.4
+|    |    |    |    |    +--- software.amazon.awssdk:metrics-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:endpoints-spi:2.21.0
+|    |    |    |    |    |    \--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:http-auth-spi:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    |    |    |    +--- org.reactivestreams:reactive-streams:1.0.4
+|    |    |    |    |    |    \--- software.amazon.awssdk:identity-spi:2.21.0
+|    |    |    |    |    |         +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |         \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:http-auth-aws:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:checksums-spi:2.21.0
+|    |    |    |    |    |    |    \--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    \--- software.amazon.awssdk:checksums:2.21.0
+|    |    |    |    |    |         +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |         \--- software.amazon.awssdk:checksums-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:checksums-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:checksums:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:profiles:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    \--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    +--- org.slf4j:slf4j-api:1.7.30 -> 2.0.17
+|    |    |    |    |    \--- org.reactivestreams:reactive-streams:1.0.4
+|    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    \--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    +--- software.amazon.awssdk:aws-core:2.21.0
+|    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    +--- software.amazon.awssdk:regions:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:profiles:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:json-utils:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    \--- software.amazon.awssdk:third-party-jackson-core:2.21.0
+|    |    |    |    |    \--- org.slf4j:slf4j-api:1.7.30 -> 2.0.17
+|    |    |    |    +--- software.amazon.awssdk:auth:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:regions:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:profiles:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:json-utils:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:http-auth-aws:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:http-auth:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    |    |    |    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (*)
+|    |    |    |    |    |    \--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    |    |    |    |    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (*)
+|    |    |    |    |    \--- software.amazon.eventstream:eventstream:1.0.1
+|    |    |    |    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:http-auth:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:profiles:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:metrics-spi:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:endpoints-spi:2.21.0 (*)
+|    |    |    |    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    |    |    \--- software.amazon.eventstream:eventstream:1.0.1
+|    |    |    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    |    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    |    \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    |    +--- software.amazon.awssdk:protocol-core:2.21.0 (*)
+|    |    +--- software.amazon.awssdk:aws-core:2.21.0 (*)
+|    |    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    |    \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    +--- software.amazon.awssdk:protocol-core:2.21.0 (*)
+|    +--- software.amazon.awssdk:arns:2.21.0
+|    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    +--- software.amazon.awssdk:profiles:2.21.0 (*)
+|    +--- software.amazon.awssdk:crt-core:2.21.0
+|    |    +--- software.amazon.awssdk:annotations:2.21.0
+|    |    \--- software.amazon.awssdk:utils:2.21.0 (*)
+|    +--- software.amazon.awssdk:http-auth:2.21.0 (*)
+|    +--- software.amazon.awssdk:http-auth-aws:2.21.0 (*)
+|    +--- software.amazon.awssdk:sdk-core:2.21.0 (*)
+|    +--- software.amazon.awssdk:auth:2.21.0 (*)
+|    +--- software.amazon.awssdk:http-auth-spi:2.21.0 (*)
+|    +--- software.amazon.awssdk:identity-spi:2.21.0 (*)
+|    +--- software.amazon.awssdk:http-client-spi:2.21.0 (*)
+|    +--- software.amazon.awssdk:regions:2.21.0 (*)
+|    +--- software.amazon.awssdk:annotations:2.21.0
+|    +--- software.amazon.awssdk:utils:2.21.0 (*)
+|    +--- software.amazon.awssdk:aws-core:2.21.0 (*)
+|    +--- software.amazon.awssdk:metrics-spi:2.21.0 (*)
+|    +--- software.amazon.awssdk:json-utils:2.21.0 (*)
+|    \--- software.amazon.awssdk:endpoints-spi:2.21.0 (*)
++--- software.amazon.awssdk:auth -> 2.21.0 (*)
++--- io.javalin:javalin:6.7.0
+|    +--- org.slf4j:slf4j-api:2.0.17
+|    +--- org.eclipse.jetty:jetty-server:11.0.25
+|    |    +--- org.eclipse.jetty:jetty-http:11.0.25
+|    |    |    +--- org.eclipse.jetty:jetty-io:11.0.25
+|    |    |    |    +--- org.eclipse.jetty:jetty-util:11.0.25
+|    |    |    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    |    +--- org.eclipse.jetty:jetty-util:11.0.25 (*)
+|    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    +--- org.eclipse.jetty:jetty-io:11.0.25 (*)
+|    |    +--- org.eclipse.jetty.toolchain:jetty-jakarta-servlet-api:5.0.2
+|    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    +--- org.eclipse.jetty.websocket:websocket-jetty-server:11.0.25
+|    |    +--- org.eclipse.jetty:jetty-servlet:11.0.25
+|    |    |    +--- org.eclipse.jetty:jetty-security:11.0.25
+|    |    |    |    +--- org.eclipse.jetty:jetty-server:11.0.25 (*)
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    +--- org.eclipse.jetty:jetty-webapp:11.0.25
+|    |    |    +--- org.eclipse.jetty:jetty-servlet:11.0.25 (*)
+|    |    |    +--- org.eclipse.jetty:jetty-xml:11.0.25
+|    |    |    |    +--- org.eclipse.jetty:jetty-util:11.0.25 (*)
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    +--- org.eclipse.jetty.toolchain:jetty-jakarta-servlet-api:5.0.2
+|    |    +--- org.eclipse.jetty.websocket:websocket-jetty-api:11.0.25
+|    |    +--- org.eclipse.jetty.websocket:websocket-jetty-common:11.0.25
+|    |    |    +--- org.eclipse.jetty.websocket:websocket-core-common:11.0.25
+|    |    |    |    +--- org.eclipse.jetty:jetty-http:11.0.25 (*)
+|    |    |    |    +--- org.eclipse.jetty:jetty-io:11.0.25 (*)
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    |    \--- org.eclipse.jetty.websocket:websocket-jetty-api:11.0.25
+|    |    +--- org.eclipse.jetty.websocket:websocket-servlet:11.0.25
+|    |    |    +--- org.eclipse.jetty:jetty-servlet:11.0.25 (*)
+|    |    |    +--- org.eclipse.jetty.websocket:websocket-core-server:11.0.25
+|    |    |    |    +--- org.eclipse.jetty:jetty-server:11.0.25 (*)
+|    |    |    |    \--- org.eclipse.jetty.websocket:websocket-core-common:11.0.25 (*)
+|    |    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    |    \--- org.slf4j:slf4j-api:2.0.13 -> 2.0.17
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.25
+|         +--- org.jetbrains.kotlin:kotlin-stdlib:1.9.25
+|         |    +--- org.jetbrains:annotations:13.0
+|         |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 1.9.25 (c)
+|         |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 1.9.25 (c)
+|         \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.25
+|              \--- org.jetbrains.kotlin:kotlin-stdlib:1.9.25 (*)
++--- com.fasterxml.jackson.core:jackson-databind:2.20.1
+|    +--- com.fasterxml.jackson.core:jackson-annotations:2.20
+|    +--- com.fasterxml.jackson.core:jackson-core:2.20.1 (*)
+|    \--- com.fasterxml.jackson:jackson-bom:2.20.1 (*)
+\--- org.slf4j:slf4j-simple:2.0.17
+     \--- org.slf4j:slf4j-api:2.0.17
+
+(c) - A dependency constraint, not a dependency.
+(*) - Indicates repeated occurrences of a transitive dependency subtree.

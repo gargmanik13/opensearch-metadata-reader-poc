@@ -6,7 +6,7 @@
  * compatible open source license.
  */
 
-package org.opensearch.metadata.reader.reader;
+package org.opensearch.metadata.reader.service;
 
 /**
  * Exception thrown when metadata reading fails.

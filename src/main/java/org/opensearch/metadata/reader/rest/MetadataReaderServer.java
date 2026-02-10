@@ -10,234 +10,238 @@ package org.opensearch.metadata.reader.rest;
 
 import io.javalin.Javalin;
 import io.javalin.http.Context;
-import org.opensearch.metadata.reader.output.JsonOutputFormatter;
-import org.opensearch.metadata.reader.reader.MetadataReaderException;
-import org.opensearch.metadata.reader.reader.MetadataReaderService;
-import org.opensearch.metadata.reader.reader.MetadataSource;
-import org.opensearch.metadata.index.model.AliasMetadataModel;
-import org.opensearch.metadata.index.model.IndexMetadataModel;
-import org.opensearch.metadata.index.model.MappingMetadataModel;
+import io.javalin.http.NotFoundResponse;
+import org.opensearch.core.xcontent.ToXContentObject;
+import org.opensearch.metadata.reader.service.MetadataReaderException;
+import org.opensearch.metadata.reader.rest.exception.IndexNotFoundException;
+import org.opensearch.metadata.reader.rest.format.OutputFormatter;
+import org.opensearch.metadata.reader.rest.handler.RestHandler;
+import org.opensearch.metadata.reader.rest.response.ErrorResponse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-
-import java.util.HashMap;
-import java.util.Map;
+import java.io.IOException;
+import java.util.List;
 
 /**
  * REST API server for reading index metadata.
+ * <p>
+ * A thin wrapper around Javalin that registers {@link RestHandler} instances as routes
+ * and configures centralized exception handlers. Response serialization is delegated
+ * to {@link OutputFormatter} which supports JSON, YAML, and table formats.
+ * <p>
+ * Query parameters handled centrally:
+ * <ul>
+ *   <li>{@code format} - Output format: json (default), yaml, table</li>
+ *   <li>{@code pretty} - Enable pretty-printed output</li>
+ *   <li>{@code v} - Include headers in table output</li>
+ *   <li>{@code h} - Select specific columns for table output</li>
+ *   <li>{@code s} - Sort specification for table output</li>
+ * </ul>
+ * <p>
+ * Requirements: 4.1, 4.2, 4.4
  */
 public class MetadataReaderServer {
-    
-    private static final ObjectMapper PRETTY_MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-    private static final ObjectMapper COMPACT_MAPPER = new ObjectMapper();
 
     private final int port;
-    private final String defaultRegion;
-    private final String defaultEndpoint;
-    private final MetadataReaderService service;
-    private final JsonOutputFormatter jsonFormatter;
+    private final List<RestHandler> handlers;
+    private final OutputFormatter formatter;
     private Javalin app;
 
-    public MetadataReaderServer(int port, String defaultRegion, String defaultEndpoint) {
+    /**
+     * Creates a new MetadataReaderServer with the specified handlers and formatter.
+     *
+     * @param port      the port to listen on
+     * @param handlers  the list of REST handlers to register
+     * @param formatter the output formatter for response serialization
+     */
+    public MetadataReaderServer(int port, List<RestHandler> handlers, OutputFormatter formatter) {
         this.port = port;
-        this.defaultRegion = defaultRegion;
-        this.defaultEndpoint = defaultEndpoint;
-        this.service = new MetadataReaderService();
-        this.jsonFormatter = new JsonOutputFormatter();
+        this.handlers = handlers;
+        this.formatter = formatter;
     }
 
+    /**
+     * Starts the server and registers all handler routes.
+     */
     public void start() {
         app = Javalin.create(config -> {
             config.showJavalinBanner = false;
         });
 
-        // Health check
-        app.get("/health", ctx -> {
-            ctx.json(Map.of("status", "healthy", "service", "metadata-reader"));
-        });
+        // Register all handler routes
+        for (RestHandler handler : handlers) {
+            for (RestHandler.Route route : handler.routes()) {
+                registerRoute(handler, route);
+            }
+        }
 
-        // Full metadata
-        app.get("/api/metadata", this::handleMetadata);
-
-        // Aliases only
-        app.get("/api/metadata/aliases", this::handleAliases);
-
-        // Mappings only
-        app.get("/api/metadata/mappings", this::handleMappings);
-
-        // Settings only
-        app.get("/api/metadata/settings", this::handleSettings);
-
-        // Basic info only
-        app.get("/api/metadata/info", this::handleInfo);
+        // Centralized exception handlers
+        configureExceptionHandlers();
 
         app.start(port);
     }
 
+    /**
+     * Registers a single route for a handler.
+     *
+     * @param handler the handler to invoke for this route
+     * @param route   the route definition
+     */
+    private void registerRoute(RestHandler handler, RestHandler.Route route) {
+        switch (route.method().toUpperCase()) {
+            case "GET" -> app.get(route.path(), ctx -> handleRequest(handler, ctx));
+            case "POST" -> app.post(route.path(), ctx -> handleRequest(handler, ctx));
+            case "PUT" -> app.put(route.path(), ctx -> handleRequest(handler, ctx));
+            case "DELETE" -> app.delete(route.path(), ctx -> handleRequest(handler, ctx));
+            default -> throw new IllegalArgumentException("Unsupported HTTP method: " + route.method());
+        }
+    }
+
+    /**
+     * Handles a request by invoking the handler and formatting the response.
+     *
+     * @param handler the handler to invoke
+     * @param ctx     the Javalin context
+     * @throws Exception if request handling fails
+     */
+    private void handleRequest(RestHandler handler, Context ctx) throws Exception {
+        ToXContentObject response = handler.handleRequest(ctx);
+        writeResponse(ctx, response);
+    }
+
+    /**
+     * Writes a successful response using the OutputFormatter.
+     * Extracts format/pretty/v/h/s query parameters and delegates to the formatter.
+     *
+     * @param ctx      the Javalin context
+     * @param response the response object to serialize
+     */
+    private void writeResponse(Context ctx, ToXContentObject response) {
+        String format = ctx.queryParam("format");
+        boolean pretty = ctx.queryParam("pretty") != null;
+        boolean verbose = ctx.queryParam("v") != null;
+        String selectedColumns = ctx.queryParam("h");
+        String sortSpec = ctx.queryParam("s");
+
+        try {
+            OutputFormatter.FormattedOutput output = formatter.format(
+                response, format, pretty, verbose, selectedColumns, sortSpec);
+            ctx.contentType(output.contentType());
+            ctx.result(output.body());
+        } catch (IOException e) {
+            writeError(ctx, 500, "serialization_error", "Failed to serialize response: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Configures centralized exception handlers for mapping exceptions to error responses.
+     * <p>
+     * Exception mapping:
+     * <ul>
+     *   <li>{@link IndexNotFoundException} → 404 Not Found</li>
+     *   <li>{@link IllegalArgumentException} → 400 Bad Request</li>
+     *   <li>{@link MetadataReaderException} → 500 Internal Server Error</li>
+     *   <li>{@link IOException} (e.g., S3 unreachable) → 503 Service Unavailable</li>
+     *   <li>All other exceptions → 500 Internal Server Error</li>
+     * </ul>
+     * <p>
+     * Unrecognized endpoints return 400 Bad Request (not 404) per requirement 2.5.
+     * <p>
+     * Requirements: 2.5, 4.5, 6.1, 6.2, 6.3, 6.4
+     */
+    private void configureExceptionHandlers() {
+        // IndexNotFoundException -> 404 Not Found (Requirement 6.1)
+        app.exception(IndexNotFoundException.class, (e, ctx) -> {
+            writeError(ctx, 404, "index_not_found_exception", e.getMessage());
+        });
+
+        // IllegalArgumentException -> 400 Bad Request
+        app.exception(IllegalArgumentException.class, (e, ctx) -> {
+            writeError(ctx, 400, "invalid_argument_exception", e.getMessage());
+        });
+
+        // MetadataReaderException -> 500 Internal Server Error (Requirement 6.3)
+        app.exception(MetadataReaderException.class, (e, ctx) -> {
+            writeError(ctx, 500, "metadata_parse_exception", e.getMessage());
+        });
+
+        // IOException (e.g., S3 unreachable) -> 503 Service Unavailable (Requirement 6.2)
+        app.exception(IOException.class, (e, ctx) -> {
+            writeError(ctx, 503, "source_unavailable_exception", e.getMessage());
+        });
+
+        // Catch-all for unexpected exceptions -> 500 Internal Server Error
+        app.exception(Exception.class, (e, ctx) -> {
+            writeError(ctx, 500, "internal_server_error", e.getMessage());
+        });
+
+        // Handle unrecognized endpoints with 400 Bad Request (Requirement 2.5)
+        // Javalin throws NotFoundResponse for unmatched routes
+        app.exception(NotFoundResponse.class, (e, ctx) -> {
+            String path = ctx.path();
+            writeError(ctx, 400, "invalid_argument_exception", 
+                "Unrecognized endpoint: " + path + ". Check the API documentation for valid endpoints.");
+        });
+    }
+
+    /**
+     * Writes an error response using the OutputFormatter.
+     * Respects the requested output format (JSON, YAML, table).
+     *
+     * @param ctx    the Javalin context
+     * @param status the HTTP status code
+     * @param type   the error type identifier
+     * @param reason the error reason/message
+     */
+    private void writeError(Context ctx, int status, String type, String reason) {
+        String format = ctx.queryParam("format");
+        boolean pretty = ctx.queryParam("pretty") != null;
+        ErrorResponse error = new ErrorResponse(status, type, reason);
+        
+        try {
+            OutputFormatter.FormattedOutput output = formatter.format(error, format, pretty);
+            ctx.status(status);
+            ctx.contentType(output.contentType());
+            ctx.result(output.body());
+        } catch (Exception ex) {
+            // Fallback to plain JSON if formatting fails
+            ctx.status(500);
+            ctx.contentType("application/json");
+            ctx.result("{\"error\":{\"type\":\"internal_server_error\",\"reason\":\"" + 
+                escapeJson(ex.getMessage()) + "\"},\"status\":500}");
+        }
+    }
+
+    /**
+     * Escapes special characters in a string for JSON output.
+     *
+     * @param str the string to escape
+     * @return the escaped string
+     */
+    private String escapeJson(String str) {
+        if (str == null) return "null";
+        return str.replace("\\", "\\\\")
+                  .replace("\"", "\\\"")
+                  .replace("\n", "\\n")
+                  .replace("\r", "\\r")
+                  .replace("\t", "\\t");
+    }
+
+    /**
+     * Stops the server.
+     */
     public void stop() {
         if (app != null) {
             app.stop();
         }
     }
 
-    private void handleMetadata(Context ctx) {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isEmpty()) {
-            ctx.status(400).json(Map.of("error", "Missing required parameter: path"));
-            return;
-        }
-
-        try {
-            IndexMetadataModel model = readMetadata(ctx, path);
-            ctx.contentType(jsonFormatter.contentType());
-            ctx.result(jsonFormatter.format(model));
-        } catch (MetadataReaderException e) {
-            ctx.status(500).json(Map.of("error", e.getMessage()));
-        }
-    }
-
-    private void handleAliases(Context ctx) {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isEmpty()) {
-            ctx.status(400).json(Map.of("error", "Missing required parameter: path"));
-            return;
-        }
-
-        try {
-            IndexMetadataModel model = readMetadata(ctx, path);
-            Map<String, Object> result = new HashMap<>();
-            result.put("index", model.index());
-            
-            Map<String, Object> aliases = new HashMap<>();
-            if (model.aliases() != null) {
-                for (Map.Entry<String, AliasMetadataModel> entry : model.aliases().entrySet()) {
-                    Map<String, Object> aliasInfo = new HashMap<>();
-                    AliasMetadataModel alias = entry.getValue();
-                    if (alias.indexRouting() != null) aliasInfo.put("indexRouting", alias.indexRouting());
-                    if (alias.searchRouting() != null) aliasInfo.put("searchRouting", alias.searchRouting());
-                    if (alias.writeIndex() != null) aliasInfo.put("writeIndex", alias.writeIndex());
-                    if (alias.isHidden() != null) aliasInfo.put("isHidden", alias.isHidden());
-                    if (alias.filter() != null) aliasInfo.put("hasFilter", true);
-                    aliases.put(entry.getKey(), aliasInfo);
-                }
-            }
-            result.put("aliases", aliases);
-            jsonResponse(ctx, result);
-        } catch (MetadataReaderException e) {
-            ctx.status(500).json(Map.of("error", e.getMessage()));
-        }
-    }
-
-    private void handleMappings(Context ctx) {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isEmpty()) {
-            ctx.status(400).json(Map.of("error", "Missing required parameter: path"));
-            return;
-        }
-
-        try {
-            IndexMetadataModel model = readMetadata(ctx, path);
-            Map<String, Object> result = new HashMap<>();
-            result.put("index", model.index());
-            
-            Map<String, Object> mappings = new HashMap<>();
-            if (model.mappings() != null) {
-                for (Map.Entry<String, MappingMetadataModel> entry : model.mappings().entrySet()) {
-                    Map<String, Object> mappingInfo = new HashMap<>();
-                    MappingMetadataModel mapping = entry.getValue();
-                    mappingInfo.put("type", mapping.type());
-                    mappingInfo.put("routingRequired", mapping.routingRequired());
-                    mappingInfo.put("hasSource", mapping.source() != null);
-                    mappings.put(entry.getKey(), mappingInfo);
-                }
-            }
-            result.put("mappings", mappings);
-            jsonResponse(ctx, result);
-        } catch (MetadataReaderException e) {
-            ctx.status(500).json(Map.of("error", e.getMessage()));
-        }
-    }
-
-    private void handleSettings(Context ctx) {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isEmpty()) {
-            ctx.status(400).json(Map.of("error", "Missing required parameter: path"));
-            return;
-        }
-
-        try {
-            IndexMetadataModel model = readMetadata(ctx, path);
-            Map<String, Object> result = new HashMap<>();
-            result.put("index", model.index());
-            
-            if (model.settings() != null && model.settings().getSettings() != null) {
-                result.put("settings", model.settings().getSettings());
-            } else {
-                result.put("settings", Map.of());
-            }
-            jsonResponse(ctx, result);
-        } catch (MetadataReaderException e) {
-            ctx.status(500).json(Map.of("error", e.getMessage()));
-        }
-    }
-
-    private void handleInfo(Context ctx) {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isEmpty()) {
-            ctx.status(400).json(Map.of("error", "Missing required parameter: path"));
-            return;
-        }
-
-        try {
-            IndexMetadataModel model = readMetadata(ctx, path);
-            Map<String, Object> result = new HashMap<>();
-            result.put("index", model.index());
-            result.put("state", model.state() == 0 ? "open" : "close");
-            result.put("version", model.version());
-            result.put("mappingVersion", model.mappingVersion());
-            result.put("settingsVersion", model.settingsVersion());
-            result.put("aliasesVersion", model.aliasesVersion());
-            result.put("routingNumShards", model.routingNumShards());
-            result.put("isSystem", model.isSystem());
-            result.put("numberOfAliases", model.aliases() != null ? model.aliases().size() : 0);
-            result.put("numberOfMappings", model.mappings() != null ? model.mappings().size() : 0);
-            jsonResponse(ctx, result);
-        } catch (MetadataReaderException e) {
-            ctx.status(500).json(Map.of("error", e.getMessage()));
-        }
-    }
-
-    private IndexMetadataModel readMetadata(Context ctx, String path) {
-        String region = ctx.queryParam("region");
-        String endpoint = ctx.queryParam("endpoint");
-        
-        // Use defaults if not provided
-        if (region == null) region = defaultRegion;
-        if (endpoint == null) endpoint = defaultEndpoint;
-        
-        try (MetadataSource source = MetadataReaderService.createSource(path, region, endpoint)) {
-            return service.readMetadata(source, path);
-        } catch (Exception e) {
-            throw new MetadataReaderException("Failed to read metadata: " + e.getMessage(), e);
-        }
-    }
-    
     /**
-     * Writes JSON response with optional pretty printing.
-     * Use ?pretty or ?pretty=true for formatted output.
+     * Returns the port the server is listening on.
+     * If the server was started with port 0, this returns the actual assigned port.
+     *
+     * @return the server port
      */
-    private void jsonResponse(Context ctx, Object data) {
-        ctx.contentType("application/json");
-        String pretty = ctx.queryParam("pretty");
-        try {
-            if (pretty != null && (pretty.isEmpty() || "true".equalsIgnoreCase(pretty))) {
-                ctx.result(PRETTY_MAPPER.writeValueAsString(data));
-            } else {
-                ctx.result(COMPACT_MAPPER.writeValueAsString(data));
-            }
-        } catch (Exception e) {
-            ctx.json(data); // fallback to Javalin's default
-        }
+    public int port() {
+        return app != null ? app.port() : port;
     }
 }

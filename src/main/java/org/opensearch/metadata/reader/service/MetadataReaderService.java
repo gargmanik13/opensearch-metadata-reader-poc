@@ -6,10 +6,12 @@
  * compatible open source license.
  */
 
-package org.opensearch.metadata.reader.reader;
+package org.opensearch.metadata.reader.service;
 
 import org.opensearch.core.compress.Compressor;
 import org.opensearch.metadata.reader.compress.SimpleDeflateCompressor;
+import org.opensearch.metadata.reader.source.MetadataSource;
+import org.opensearch.metadata.reader.source.S3MetadataSource;
 import org.opensearch.metadata.index.model.IndexMetadataModel;
 import org.opensearch.metadata.remote.RemoteIndexMetadataModel;
 

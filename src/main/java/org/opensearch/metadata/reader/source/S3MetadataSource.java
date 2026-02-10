@@ -6,7 +6,7 @@
  * compatible open source license.
  */
 
-package org.opensearch.metadata.reader.reader;
+package org.opensearch.metadata.reader.source;
 
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
