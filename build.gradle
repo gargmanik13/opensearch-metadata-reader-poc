@@ -65,7 +65,7 @@ application {
 tasks.named('run') {
     // Forward all system properties that start with our config prefixes
     systemProperties System.properties.findAll { k, v ->
-        k.startsWith('server.') || k.startsWith('aws.') || k.startsWith('s3.')
+        k.startsWith('server.') || k.startsWith('aws.') || k.startsWith('remote.')
     }
 }
 

@@ -24,8 +24,6 @@ import java.io.IOException;
  *   <li>yaml - application/yaml</li>
  *   <li>table - text/plain (requires Tabulatable response)</li>
  * </ul>
- * <p>
- * Requirements: 3.1, 3.2, 3.4, 3.5
  */
 public class OutputFormatter {
 

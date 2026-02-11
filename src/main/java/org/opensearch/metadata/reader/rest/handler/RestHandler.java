@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * OpenSearch Metadata Reader - REST Handler Interface
+ */
+
 package org.opensearch.metadata.reader.rest.handler;
 
 import io.javalin.http.Context;
@@ -6,13 +12,10 @@ import java.util.List;
 
 /**
  * Base interface for REST endpoint handlers.
- * Implementations declare routes and produce ToXContentObject responses.
- * 
- * This interface follows OpenSearch's REST handler patterns, where each handler
- * declares the routes it serves and handles requests by returning serializable
- * response objects.
- * 
- * Requirements: 4.1, 4.2
+ * <p>
+ * Implementations declare routes and produce {@link ToXContentObject} responses.
+ * Follows OpenSearch's REST handler pattern where each handler declares the routes
+ * it serves and handles requests by returning serializable response objects.
  */
 public interface RestHandler {
 
@@ -37,19 +40,18 @@ public interface RestHandler {
 
     /**
      * Handles the request and returns a serializable response.
-     * 
-     * Implementations should:
-     * - Extract path parameters via ctx.pathParam()
-     * - Extract query parameters via ctx.queryParam()
-     * - Load required data from services
-     * - Return an appropriate ToXContentObject response
-     * 
-     * If an error occurs, implementations should throw an appropriate exception
-     * which will be mapped to an error response by the server's exception handlers.
-     * 
+     *
      * @param ctx the Javalin context containing request information
      * @return a ToXContentObject that will be serialized to the response body
      * @throws Exception if an error occurs during request processing
      */
     ToXContentObject handleRequest(Context ctx) throws Exception;
+
+    /**
+     * Resolves a query parameter with a fallback default value.
+     */
+    default String resolveParam(Context ctx, String name, String defaultValue) {
+        String value = ctx.queryParam(name);
+        return (value != null && !value.isBlank()) ? value : defaultValue;
+    }
 }

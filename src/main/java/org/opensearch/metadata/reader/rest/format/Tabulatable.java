@@ -31,7 +31,6 @@ package org.opensearch.metadata.reader.rest.format;
  * }
  * }</pre>
  * <p>
- * Requirements: 3.3
  *
  * @see Table
  * @see TableRenderer

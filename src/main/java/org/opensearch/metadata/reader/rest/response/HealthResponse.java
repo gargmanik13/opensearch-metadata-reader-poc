@@ -24,9 +24,9 @@ import java.util.List;
  *   "uptime_millis": 123456,
  *   "storage_backends": [
  *     {
- *       "name": "s3",
+ *       "type": "s3",
  *       "status": "healthy",
- *       "details": "Connected to bucket: my-bucket"
+ *       "details": "Configured remote store: s3://my-bucket"
  *     }
  *   ]
  * }
@@ -76,7 +76,7 @@ public class HealthResponse implements ToXContentObject {
             builder.startArray("storage_backends");
             for (StorageBackendInfo backend : storageBackends) {
                 builder.startObject();
-                builder.field("name", backend.name());
+                builder.field("type", backend.type());
                 builder.field("status", backend.status());
                 if (backend.details() != null) {
                     builder.field("details", backend.details());
@@ -129,20 +129,20 @@ public class HealthResponse implements ToXContentObject {
     /**
      * Information about a storage backend's health status.
      *
-     * @param name    the name of the storage backend (e.g., "s3", "local")
+     * @param type    the type of the storage backend (e.g., "s3", "gcs", "local")
      * @param status  the health status of the backend (e.g., "healthy", "degraded", "unhealthy")
      * @param details optional details about the backend status
      */
-    public record StorageBackendInfo(String name, String status, String details) {
+    public record StorageBackendInfo(String type, String status, String details) {
         
         /**
          * Creates a StorageBackendInfo with no details.
          *
-         * @param name   the name of the storage backend
+         * @param type   the type of the storage backend
          * @param status the health status of the backend
          */
-        public StorageBackendInfo(String name, String status) {
-            this(name, status, null);
+        public StorageBackendInfo(String type, String status) {
+            this(type, status, null);
         }
     }
 }

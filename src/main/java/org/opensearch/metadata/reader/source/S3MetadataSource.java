@@ -12,11 +12,17 @@ import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.s3.model.CommonPrefix;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +40,7 @@ import java.util.regex.Pattern;
 public class S3MetadataSource implements MetadataSource {
 
     private static final Pattern S3_URI_PATTERN = Pattern.compile("^s3://([^/]+)/(.+)$");
+    private static final Pattern S3_URI_PREFIX_PATTERN = Pattern.compile("^s3://([^/]+)/?(.*)$");
 
     private final S3Client s3Client;
 
@@ -92,8 +99,33 @@ public class S3MetadataSource implements MetadataSource {
     }
 
     @Override
-    public boolean canHandle(String path) {
-        return path != null && path.toLowerCase().startsWith("s3://");
+    public List<String> listObjects(String prefix) throws IOException {
+        Matcher matcher = S3_URI_PREFIX_PATTERN.matcher(prefix);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Invalid S3 URI: " + prefix);
+        }
+        String bucket = matcher.group(1);
+        String keyPrefix = matcher.group(2);
+
+        ListObjectsV2Request request = ListObjectsV2Request.builder()
+            .bucket(bucket)
+            .prefix(keyPrefix.isEmpty() ? null : keyPrefix)
+            .delimiter("/")
+            .build();
+
+        try {
+            List<String> results = new ArrayList<>();
+            ListObjectsV2Response response = s3Client.listObjectsV2(request);
+            for (CommonPrefix cp : response.commonPrefixes()) {
+                results.add("s3://" + bucket + "/" + cp.prefix());
+            }
+            for (S3Object obj : response.contents()) {
+                results.add("s3://" + bucket + "/" + obj.key());
+            }
+            return results;
+        } catch (Exception e) {
+            throw new IOException("Failed to list objects at: " + prefix, e);
+        }
     }
 
     @Override

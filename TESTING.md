@@ -184,37 +184,107 @@ curl -X PUT "localhost:9200/comprehensive-test" -H 'Content-Type: application/js
 }'
 ```
 
-## Finding Metadata Files in S3
+## Running the REST Server
 
 ```bash
-# List all metadata files
-aws s3 ls s3://your-bucket-name/cluster-state/ --recursive | grep metadata__
-
-# S3 path structure:
-# s3://bucket/cluster-state/<hash>/cluster-state/<base64-cluster-name>/
-#   cluster-state/<cluster-uuid>/index/<index-uuid>/<index-uuid>/
-#   metadata__<version>__<timestamp>__<codec-version>
-```
-
-## Running the REST Server Against S3
-
-```bash
-# Build the fat JAR
+# Build
 ./gradlew build fatJar
 
-# Option 1: Run via Gradle (forwards -D system properties)
-./gradlew run -Dserver.port=8080 -Daws.region=us-east-1
+# Option 1: Run via Gradle
+./gradlew run -Dremote.store=s3://your-bucket-name -Daws.region=us-east-1
 
 # Option 2: Run the fat JAR directly
-java -Dserver.port=8080 -Daws.region=us-east-1 \
+java -Dremote.store=s3://your-bucket-name -Daws.region=us-east-1 \
   -jar build/libs/opensearch-metadata-reader-1.0.0-SNAPSHOT-all.jar
+```
 
-# Query metadata
-curl "http://localhost:8080/my-index?path=s3://your-bucket-name/path/to/metadata__..."
-curl "http://localhost:8080/my-index/_aliases?path=s3://your-bucket-name/path/to/metadata__..."
-curl "http://localhost:8080/my-index/_mappings?path=s3://your-bucket-name/path/to/metadata__..."
-curl "http://localhost:8080/my-index/_settings?path=s3://your-bucket-name/path/to/metadata__..."
-curl "http://localhost:8080/_health"
+## Testing the Endpoints
+
+### List All Indices
+
+```bash
+# JSON (default)
+curl "http://localhost:8080/_cat/indices"
+
+# Pretty JSON
+curl "http://localhost:8080/_cat/indices?pretty"
+
+# Table format
+curl "http://localhost:8080/_cat/indices?format=table&v"
+```
+
+Expected table output:
+```
+index               uuid
+test-index          abc123def456
+logs-000001         ghi789jkl012
+comprehensive-test  mno345pqr678
+```
+
+### Get Index Metadata
+
+```bash
+# Full metadata
+curl "http://localhost:8080/test-index"
+curl "http://localhost:8080/test-index?pretty"
+
+# Aliases only
+curl "http://localhost:8080/comprehensive-test/_aliases?pretty"
+
+# Mappings only
+curl "http://localhost:8080/comprehensive-test/_mappings?pretty"
+
+# Settings only
+curl "http://localhost:8080/comprehensive-test/_settings?pretty"
+```
+
+### Per-Request Overrides
+
+```bash
+# Override remote store and region for a single request
+curl "http://localhost:8080/my-index?remote_store=s3://other-bucket&region=eu-west-1"
+```
+
+### Health Check
+
+```bash
+curl "http://localhost:8080/_health?pretty"
+```
+
+Expected output:
+```json
+{
+  "status": "healthy",
+  "version": "1.0.0",
+  "uptime_millis": 12345,
+  "storage_backends": [
+    {
+      "type": "s3",
+      "status": "healthy",
+      "details": "Configured remote store: s3://your-bucket-name"
+    }
+  ]
+}
+```
+
+### Error Cases
+
+```bash
+# Index not found
+curl "http://localhost:8080/nonexistent-index?pretty"
+# → 404 "no such index [nonexistent-index]"
+
+# No remote store configured (if server started without -Dremote.store)
+curl "http://localhost:8080/test-index"
+# → 400 "Missing required parameter: remote_store"
+
+# Invalid remote store URI
+curl "http://localhost:8080/test-index?remote_store=gcs://bucket"
+# → 400 "Unsupported remote store scheme: gcs://bucket. Supported schemes: s3://"
+
+# Empty bucket / no cluster data
+curl "http://localhost:8080/test-index?remote_store=s3://empty-bucket"
+# → 400 "No cluster name found at: s3://empty-bucket/cluster-state/"
 ```
 
 ## Unit Tests
@@ -225,39 +295,12 @@ Unit tests use the [randomizedtesting](https://github.com/randomizedtesting/rand
 ./gradlew test
 ```
 
-Test and source layout:
-
-```
-src/
-├── main/java/org/opensearch/metadata/reader/
-│   ├── MetadataReaderApp.java
-│   ├── compress/
-│   │   └── SimpleDeflateCompressor.java
-│   ├── service/
-│   │   ├── MetadataReaderException.java
-│   │   └── MetadataReaderService.java
-│   ├── source/
-│   │   ├── MetadataSource.java
-│   │   └── S3MetadataSource.java
-│   └── rest/
-│       ├── MetadataReaderServer.java
-│       ├── exception/
-│       ├── format/
-│       ├── handler/
-│       │   ├── RestHandler.java
-│       │   ├── HealthHandler.java
-│       │   └── IndexMetadataHandler.java
-│       └── response/
-└── test/java/org/opensearch/metadata/reader/
-    └── rest/
-        ├── RestTestBase.java          # Base class with random model generators
-        └── RestTestBaseTests.java     # Validates test helper correctness
-```
-
 ## Verification Checklist
 
 ### What Works
 
+- Manifest-based index discovery (no manual S3 paths needed)
+- Listing all indices from the cluster manifest
 - Index name, version, state, shard count, system flag
 - All index settings (creation_date, number_of_shards, uuid, etc.)
 - All mapping field types (text, keyword, date, nested, geo_point, ip, etc.)
@@ -266,6 +309,7 @@ src/
 - Lucene CodecUtil header/footer validation and checksum verification
 - SMILE XContent parsing
 - S3 direct read (no download required)
+- Per-request remote store and region overrides
 
 ### Known Limitations
 
@@ -274,6 +318,8 @@ src/
 | `rolloverInfos` | Skipped — requires `NamedXContentRegistry` for `Condition` types |
 | `customData` | Skipped — requires `DiffableStringMap` parser from server module |
 | Per-request S3Client | New client per request; acceptable for diagnostics, not high-throughput |
+| S3 listing pagination | First page only (1000 objects); sufficient for typical clusters |
+| Single cluster per bucket | Uses first cluster name found under `cluster-state/` base path |
 
 ## File Format Reference
 
@@ -289,6 +335,18 @@ Index metadata files use Lucene CodecUtil format:
 - Codec version: 1–2
 - Content is NOT compressed despite `SimpleDeflateCompressor` being available
 
+Manifest files use the same format:
+
+```
+[Header: 4 bytes magic + "cluster-metadata-manifest" + version]
+[Content: SMILE XContent, optionally DEFLATE compressed]
+[Footer: checksum]
+```
+
+- Codec name: `cluster-metadata-manifest`
+- Codec version: 0–4
+- Content may be DEFLATE compressed
+
 ## Troubleshooting
 
 | Problem | Solution |
@@ -298,6 +356,8 @@ Index metadata files use Lucene CodecUtil format:
 | No metadata files in S3 | Verify `cluster.remote_store.state.enabled: true` in opensearch.yml; check `curl localhost:9200/_cluster/settings?include_defaults=true` |
 | Build fails with missing artifact | Run `./scripts/publish-opensearch-libs.sh /path/to/OpenSearch` (see [README](README.md#step-1-publish-opensearch-libraries-to-maven-local)) |
 | S3 access denied from REST server | Ensure `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` are exported in the server's environment |
+| "No cluster name found at: ..." | Verify the bucket name is correct and contains OpenSearch remote state data |
+| "no such index [X]" | Run `/_cat/indices` first to see available indices |
 
 ## References
 

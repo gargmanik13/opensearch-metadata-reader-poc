@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 
 /**
  * Service for reading index metadata from various remote storage sources.
@@ -43,8 +44,6 @@ public class MetadataReaderService {
      *   <li>Implement {@link MetadataSource} for the new backend (e.g., {@code GcsMetadataSource})</li>
      *   <li>Add a {@link SourceFactory} entry to this list with a scheme check and constructor</li>
      * </ol>
-     *
-     * @see MetadataSource#canHandle(String)
      */
     private static final List<SourceFactory> SOURCE_FACTORIES = List.of(
         // S3: handles s3:// URIs
@@ -95,30 +94,30 @@ public class MetadataReaderService {
     /**
      * Creates an appropriate MetadataSource for the given remote path.
      * <p>
-     * Iterates through the registered {@link #SOURCE_FACTORIES} and uses each probe's
-     * {@link MetadataSource#canHandle(String)} to find a matching backend. This is similar
+     * Iterates through the registered {@link #SOURCE_FACTORIES} and uses each factory's
+     * scheme predicate to find a matching backend. This is similar
      * to how OpenSearch's {@code RepositoriesService} resolves repository types from a
      * type-string registry.
      *
-     * @param path     the remote URI (e.g., {@code s3://bucket/key})
-     * @param region   cloud provider region (optional, can be null)
-     * @param endpoint custom endpoint URL (optional, can be null)
-     * @return the appropriate MetadataSource for the path
-     * @throws IllegalArgumentException if the path is null/empty or no registered source can handle it
+     * @param remoteStore the remote store URI (e.g., {@code s3://my-bucket})
+     * @param region      cloud provider region (optional, can be null)
+     * @param endpoint    custom endpoint URL (optional, can be null)
+     * @return the appropriate MetadataSource for the URI scheme
+     * @throws IllegalArgumentException if the URI is null/empty or no registered source can handle it
      */
-    public static MetadataSource createSource(String path, String region, String endpoint) {
-        if (path == null || path.isBlank()) {
-            throw new IllegalArgumentException("Path must not be null or empty");
+    public static MetadataSource createSource(String remoteStore, String region, String endpoint) {
+        if (remoteStore == null || remoteStore.isBlank()) {
+            throw new IllegalArgumentException("Remote store URI must not be null or empty");
         }
 
         for (SourceFactory factory : SOURCE_FACTORIES) {
-            if (factory.canHandle().test(path)) {
+            if (factory.canHandle().test(remoteStore)) {
                 return factory.constructor().apply(region, endpoint);
             }
         }
 
         throw new IllegalArgumentException(
-            "Unsupported path scheme: " + path + ". Supported schemes: s3://"
+            "Unsupported remote store scheme: " + remoteStore + ". Supported schemes: s3://"
         );
     }
 
@@ -128,5 +127,5 @@ public class MetadataReaderService {
      * @param canHandle   predicate that checks if a path's URI scheme matches this backend
      * @param constructor factory that creates a configured source given (region, endpoint)
      */
-    private record SourceFactory(java.util.function.Predicate<String> canHandle, BiFunction<String, String, MetadataSource> constructor) {}
+    private record SourceFactory(Predicate<String> canHandle, BiFunction<String, String, MetadataSource> constructor) {}
 }

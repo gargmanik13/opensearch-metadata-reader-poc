@@ -1,33 +1,31 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * The OpenSearch Contributors require contributions made to
- * this file be licensed under the Apache-2.0 license or a
- * compatible open source license.
+ * OpenSearch Metadata Reader - Application Entry Point
  */
 
 package org.opensearch.metadata.reader;
 
-import org.opensearch.metadata.reader.service.MetadataReaderService;
+import org.opensearch.metadata.reader.compress.SimpleDeflateCompressor;
+import org.opensearch.metadata.reader.remote.manifest.ManifestDiscoveryService;
 import org.opensearch.metadata.reader.rest.MetadataReaderServer;
 import org.opensearch.metadata.reader.rest.format.OutputFormatter;
 import org.opensearch.metadata.reader.rest.handler.HealthHandler;
 import org.opensearch.metadata.reader.rest.handler.IndexMetadataHandler;
+import org.opensearch.metadata.reader.rest.handler.ListIndicesHandler;
 import org.opensearch.metadata.reader.rest.handler.RestHandler;
+import org.opensearch.metadata.reader.service.MetadataReaderService;
 
 import java.util.List;
 
 /**
- * Main entry point for the OpenSearch Metadata Reader.
+ * Application entry point for the OpenSearch Metadata Reader.
  * <p>
- * Starts the REST server with configuration from system properties or environment variables.
- * <p>
- * Configuration:
+ * Configuration (system property / env var / default):
  * <ul>
- *   <li>{@code -Dserver.port=8080} or {@code SERVER_PORT=8080}</li>
- *   <li>{@code -Daws.region=us-east-1} or {@code AWS_REGION=us-east-1}</li>
- *   <li>{@code -Ds3.endpoint=http://...} or {@code S3_ENDPOINT=http://...}</li>
- *   <li>{@code -Ds3.bucket=bucket-name} or {@code S3_BUCKET=bucket-name}</li>
+ *   <li>{@code remote.store} / {@code REMOTE_STORE} — remote store URI (e.g., s3://my-bucket)</li>
+ *   <li>{@code aws.region} / {@code AWS_REGION} — AWS region</li>
+ *   <li>{@code server.port} / {@code SERVER_PORT} — HTTP port (default: 8080)</li>
  * </ul>
  */
 public class MetadataReaderApp {
@@ -41,24 +39,25 @@ public class MetadataReaderApp {
      */
     public static void main(String[] args) {
         int port = getConfigInt("server.port", "SERVER_PORT", DEFAULT_PORT);
+        String remoteStore = getConfig("remote.store", "REMOTE_STORE");
         String region = getConfig("aws.region", "AWS_REGION");
-        String endpoint = getConfig("s3.endpoint", "S3_ENDPOINT");
-        String s3Bucket = getConfig("s3.bucket", "S3_BUCKET");
 
         // Create shared services
         MetadataReaderService metadataService = new MetadataReaderService();
+        ManifestDiscoveryService discoveryService = new ManifestDiscoveryService(new SimpleDeflateCompressor());
         OutputFormatter formatter = new OutputFormatter();
 
         // Create handlers
         List<RestHandler> handlers = List.of(
-            new HealthHandler(s3Bucket),
-            new IndexMetadataHandler(metadataService, region, endpoint)
+            new HealthHandler(remoteStore),
+            new ListIndicesHandler(discoveryService, remoteStore, region),
+            new IndexMetadataHandler(metadataService, discoveryService, remoteStore, region)
         );
 
         // Create and start server
         MetadataReaderServer server = new MetadataReaderServer(port, handlers, formatter);
         server.start();
-        
+
         System.out.println("Metadata Reader started on port " + server.port());
     }
 

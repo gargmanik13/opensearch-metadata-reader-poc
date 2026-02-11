@@ -28,8 +28,6 @@ import java.util.Map;
  * }</pre>
  * <p>
  * Cell attributes use semicolon-delimited format: {@code "alias:i;desc:index name"}
- * <p>
- * Requirements: 3.3
  */
 public class Table {
 

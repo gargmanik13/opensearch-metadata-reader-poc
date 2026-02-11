@@ -12,8 +12,6 @@ package org.opensearch.metadata.reader.rest.exception;
  * Exception thrown when a requested index is not found.
  * <p>
  * This exception maps to HTTP 404 status code in the REST API.
- * <p>
- * Requirements: 6.1
  */
 public class IndexNotFoundException extends RuntimeException {
 

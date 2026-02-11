@@ -12,6 +12,7 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.NotFoundResponse;
 import org.opensearch.core.xcontent.ToXContentObject;
+import org.opensearch.metadata.reader.remote.manifest.ManifestDiscoveryException;
 import org.opensearch.metadata.reader.service.MetadataReaderException;
 import org.opensearch.metadata.reader.rest.exception.IndexNotFoundException;
 import org.opensearch.metadata.reader.rest.format.OutputFormatter;
@@ -36,8 +37,6 @@ import java.util.List;
  *   <li>{@code h} - Select specific columns for table output</li>
  *   <li>{@code s} - Sort specification for table output</li>
  * </ul>
- * <p>
- * Requirements: 4.1, 4.2, 4.4
  */
 public class MetadataReaderServer {
 
@@ -144,12 +143,10 @@ public class MetadataReaderServer {
      *   <li>All other exceptions → 500 Internal Server Error</li>
      * </ul>
      * <p>
-     * Unrecognized endpoints return 400 Bad Request (not 404) per requirement 2.5.
-     * <p>
-     * Requirements: 2.5, 4.5, 6.1, 6.2, 6.3, 6.4
+     * Unrecognized endpoints return 400 Bad Request (not 404) to match OpenSearch behavior.
      */
     private void configureExceptionHandlers() {
-        // IndexNotFoundException -> 404 Not Found (Requirement 6.1)
+        // IndexNotFoundException -> 404 Not Found
         app.exception(IndexNotFoundException.class, (e, ctx) -> {
             writeError(ctx, 404, "index_not_found_exception", e.getMessage());
         });
@@ -159,12 +156,17 @@ public class MetadataReaderServer {
             writeError(ctx, 400, "invalid_argument_exception", e.getMessage());
         });
 
-        // MetadataReaderException -> 500 Internal Server Error (Requirement 6.3)
+        // MetadataReaderException -> 500 Internal Server Error
         app.exception(MetadataReaderException.class, (e, ctx) -> {
             writeError(ctx, 500, "metadata_parse_exception", e.getMessage());
         });
 
-        // IOException (e.g., S3 unreachable) -> 503 Service Unavailable (Requirement 6.2)
+        // ManifestDiscoveryException -> 400 Bad Request (discovery failures)
+        app.exception(ManifestDiscoveryException.class, (e, ctx) -> {
+            writeError(ctx, 400, "manifest_discovery_exception", e.getMessage());
+        });
+
+        // IOException (e.g., S3 unreachable) -> 503 Service Unavailable
         app.exception(IOException.class, (e, ctx) -> {
             writeError(ctx, 503, "source_unavailable_exception", e.getMessage());
         });
@@ -174,7 +176,7 @@ public class MetadataReaderServer {
             writeError(ctx, 500, "internal_server_error", e.getMessage());
         });
 
-        // Handle unrecognized endpoints with 400 Bad Request (Requirement 2.5)
+        // Handle unrecognized endpoints with 400 Bad Request
         // Javalin throws NotFoundResponse for unmatched routes
         app.exception(NotFoundResponse.class, (e, ctx) -> {
             String path = ctx.path();

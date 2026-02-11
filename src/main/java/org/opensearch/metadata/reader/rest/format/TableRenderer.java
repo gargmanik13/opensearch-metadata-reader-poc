@@ -7,12 +7,9 @@
 package org.opensearch.metadata.reader.rest.format;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * Renders {@link Table} objects as aligned plain-text output, following OpenSearch's
@@ -32,7 +29,6 @@ import java.util.stream.Collectors;
  * test-idx  yellow open
  * </pre>
  * <p>
- * Requirements: 3.3
  *
  * @see Table
  * @see Tabulatable

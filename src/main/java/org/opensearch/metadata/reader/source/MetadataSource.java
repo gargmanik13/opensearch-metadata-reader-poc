@@ -11,19 +11,21 @@ package org.opensearch.metadata.reader.source;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * Interface for reading metadata from remote storage backends.
  * <p>
  * Implementations provide access to specific storage systems (e.g., S3, Azure Blob, GCS).
  * This follows a pattern similar to OpenSearch's {@code RepositoryPlugin} / {@code BlobStore}
- * architecture, where each storage backend is a self-contained implementation that declares
- * which URI schemes it supports via {@link #canHandle(String)}.
+ * architecture, where each storage backend is a self-contained implementation.
  * <p>
  * To add a new remote storage backend:
  * <ol>
  *   <li>Implement this interface for the new backend</li>
- *   <li>Register it in {@link org.opensearch.metadata.reader.service.MetadataReaderService#createSource(String, String, String)}</li>
+ *   <li>Register a {@code SourceFactory} entry in
+ *       {@link org.opensearch.metadata.reader.service.MetadataReaderService} with a URI scheme
+ *       predicate and constructor</li>
  * </ol>
  *
  * @see S3MetadataSource
@@ -40,14 +42,12 @@ public interface MetadataSource extends Closeable {
     InputStream readMetadata(String path) throws IOException;
 
     /**
-     * Checks if this source can handle the given path based on its URI scheme.
-     * <p>
-     * Used by {@link org.opensearch.metadata.reader.service.MetadataReaderService#createSource(String, String, String)} to select
-     * the appropriate source implementation for a given path. Each implementation should
-     * check the URI scheme prefix (e.g., {@code s3://}, {@code gs://}, {@code az://}).
+     * Lists object keys under the specified prefix.
+     * Used for manifest discovery to explore remote store structure.
      *
-     * @param path the path to check
-     * @return true if this source can handle the path
+     * @param prefix the prefix to list under (e.g., S3 key prefix)
+     * @return list of object keys matching the prefix
+     * @throws IOException if listing fails
      */
-    boolean canHandle(String path);
+    List<String> listObjects(String prefix) throws IOException;
 }

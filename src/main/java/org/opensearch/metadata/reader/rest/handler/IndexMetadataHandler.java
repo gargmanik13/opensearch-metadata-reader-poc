@@ -9,6 +9,9 @@ package org.opensearch.metadata.reader.rest.handler;
 import io.javalin.http.Context;
 import org.opensearch.core.xcontent.ToXContentObject;
 import org.opensearch.metadata.index.model.IndexMetadataModel;
+import org.opensearch.metadata.reader.remote.manifest.ManifestDiscoveryService;
+import org.opensearch.metadata.reader.remote.manifest.ManifestIndices;
+import org.opensearch.metadata.reader.rest.exception.IndexNotFoundException;
 import org.opensearch.metadata.reader.service.MetadataReaderService;
 import org.opensearch.metadata.reader.source.MetadataSource;
 import org.opensearch.metadata.reader.rest.response.GetIndexMetadataResponse;
@@ -19,29 +22,29 @@ import org.opensearch.metadata.reader.rest.response.IndexSettingsResponse;
 import java.util.List;
 
 /**
- * REST handler for index metadata endpoints.
- * Uses Javalin's Context directly — no custom request wrapper needed.
+ * REST handler for index metadata endpoints using manifest-based discovery.
  * <p>
- * Registered routes:
+ * Routes:
  * <ul>
  *   <li>GET /{index} - Full index metadata</li>
  *   <li>GET /{index}/_aliases - Aliases only</li>
  *   <li>GET /{index}/_mappings - Mappings only</li>
  *   <li>GET /{index}/_settings - Settings only</li>
  * </ul>
- * <p>
- * Requirements: 2.1, 2.2, 2.3, 2.4, 4.3, 4.4
  */
 public class IndexMetadataHandler implements RestHandler {
 
     private final MetadataReaderService service;
+    private final ManifestDiscoveryService discoveryService;
+    private final String defaultRemoteStore;
     private final String defaultRegion;
-    private final String defaultEndpoint;
 
-    public IndexMetadataHandler(MetadataReaderService service, String defaultRegion, String defaultEndpoint) {
+    public IndexMetadataHandler(MetadataReaderService service, ManifestDiscoveryService discoveryService,
+                                String defaultRemoteStore, String defaultRegion) {
         this.service = service;
+        this.discoveryService = discoveryService;
+        this.defaultRemoteStore = defaultRemoteStore;
         this.defaultRegion = defaultRegion;
-        this.defaultEndpoint = defaultEndpoint;
     }
 
     @Override
@@ -56,19 +59,27 @@ public class IndexMetadataHandler implements RestHandler {
 
     @Override
     public ToXContentObject handleRequest(Context ctx) throws Exception {
-        String path = ctx.queryParam("path");
-        if (path == null || path.isBlank()) {
-            throw new IllegalArgumentException("Missing required query parameter: path");
+        String indexName = ctx.pathParam("index");
+        String remoteStore = resolveParam(ctx, "remote_store", defaultRemoteStore);
+        String region = resolveParam(ctx, "region", defaultRegion);
+
+        if (remoteStore == null || remoteStore.isBlank()) {
+            throw new IllegalArgumentException("Missing required parameter: remote_store");
         }
 
-        String region = ctx.queryParam("region");
-        String endpoint = ctx.queryParam("endpoint");
-        if (region == null) region = defaultRegion;
-        if (endpoint == null) endpoint = defaultEndpoint;
-
         IndexMetadataModel metadata;
-        try (MetadataSource source = MetadataReaderService.createSource(path, region, endpoint)) {
-            metadata = service.readMetadata(source, path);
+        try (MetadataSource source = MetadataReaderService.createSource(remoteStore, region, null)) {
+            // Discover manifest and resolve index path
+            ManifestIndices manifest = discoveryService.discoverIndices(source, remoteStore);
+            ManifestIndices.IndexEntry entry;
+            try {
+                entry = manifest.findByName(indexName);
+            } catch (IllegalArgumentException e) {
+                throw new IndexNotFoundException(indexName);
+            }
+
+            // Fetch index metadata using the uploaded filename from the manifest
+            metadata = service.readMetadata(source, entry.uploadedFilename());
         }
 
         String matchedPath = ctx.matchedPath();
